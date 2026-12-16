@@ -1,6 +1,11 @@
 /* ========== Утилиты ========== */
 function escapeHtml(s) {
-  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 /* ========== Список кандидатов ========== */
@@ -14,8 +19,8 @@ function renderCandidates() {
       const wrap = document.createElement('label');
       wrap.htmlFor = id;
       wrap.innerHTML =
-        <input type="checkbox" id="" value="" checked> +
-        <span></span>;
+        `<input type="checkbox" id="${id}" value="${i}" checked>` +
+        `<span>${escapeHtml(c.label)}</span>`;
       candidateList.append(wrap);
     });
   }
@@ -56,10 +61,23 @@ async function loadFiles(fileList) {
   }
 
   renderCandidates();
-  statusEl.textContent = Найдено блоков:  (из  файл(ов)). Отметьте нужные.;
+  statusEl.textContent = `Найдено блоков: ${candidates.length} (из ${files.length} файл(ов)). Отметьте нужные.`;
 }
 
 /* ========== Загрузка по ссылке dnd.su ========== */
+function getProxyBaseUrl() {
+  const cfg = window.APP_CONFIG || {};
+  const raw = String(cfg.DND_SU_PROXY_URL || '').trim();
+  if (!raw) return '';
+  return raw.replace(/\/+$/, '');
+}
+
+function buildProxyFetchUrl(proxyBase, targetUrl) {
+  // Можно указать как базовый URL воркера, так и полный путь /fetch
+  const base = proxyBase.endsWith('/fetch') ? proxyBase : (proxyBase + '/fetch');
+  return base + '?url=' + encodeURIComponent(targetUrl);
+}
+
 function normalizeDndSuUrl(input) {
   const raw = String(input || '').trim();
   if (!raw) throw new Error('Ссылка пустая.');
@@ -77,26 +95,58 @@ function normalizeDndSuUrl(input) {
   return url.toString();
 }
 
-async function fetchHtmlFromUrl(url) {
-  const attempts = [
-    { url: url, options: {} },
-    { url: 'https://api.allorigins.win/raw?url=' + encodeURIComponent(url), options: {} },
-    { url: 'https://corsproxy.io/?url=' + encodeURIComponent(url), options: {} }
-  ];
+async function fetchTextWithTimeout(url, options = {}, timeoutMs = 15000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { ...options, signal: controller.signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const text = await res.text();
+    if (!text || text.length < 100) throw new Error('Пустой ответ.');
+    return text;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
-  let lastError = null;
+async function fetchHtmlFromUrl(url) {
+  const proxyBase = getProxyBaseUrl();
+  const attempts = [];
+
+  // 1) Свой прокси (рекомендуется, стабильно)
+  if (proxyBase) {
+    attempts.push({
+      name: 'Собственный прокси',
+      url: buildProxyFetchUrl(proxyBase, url)
+    });
+  }
+
+  // 2) Прямая загрузка (может не сработать из-за CORS, но попробовать дешево)
+  attempts.push({ name: 'Прямая загрузка', url: url });
+
+  // 3) Публичные CORS-прокси (резерв)
+  attempts.push({
+    name: 'Публичный прокси allorigins',
+    url: 'https://api.allorigins.win/raw?url=' + encodeURIComponent(url)
+  });
+  attempts.push({
+    name: 'Публичный прокси corsproxy.io',
+    url: 'https://corsproxy.io/?url=' + encodeURIComponent(url)
+  });
+
+  const errors = [];
   for (const attempt of attempts) {
     try {
-      const res = await fetch(attempt.url, attempt.options);
-      if (!res.ok) throw new Error(HTTP );
-      const text = await res.text();
-      if (!text || text.length < 100) throw new Error('Пустой ответ.');
-      return text;
+      const text = await fetchTextWithTimeout(attempt.url, {}, 15000);
+      return { html: text, source: attempt.name };
     } catch (err) {
-      lastError = err;
+      const msg = err && err.name === 'AbortError' ? 'таймаут' : (err && err.message ? err.message : String(err));
+      errors.push(`${attempt.name}: ${msg}`);
     }
   }
-  throw lastError || new Error('Не удалось загрузить страницу.');
+
+  const details = errors.length ? (' Попытки: ' + errors.join(' | ')) : '';
+  throw new Error('Не удалось загрузить страницу.' + details);
 }
 
 async function loadFromUrl() {
@@ -111,19 +161,22 @@ async function loadFromUrl() {
   statusEl.textContent = 'Загружаю страницу dnd.su...';
   loadUrlBtn.disabled = true;
   try {
-    const txt = await fetchHtmlFromUrl(url);
+    const { html: txt, source } = await fetchHtmlFromUrl(url);
     const doc = new DOMParser().parseFromString(txt, 'text/html');
     const found = discover(doc);
     if (!found.length) {
-      statusEl.textContent = 'На странице не удалось найти статблоки.';
+      statusEl.textContent = 'На странице не удалось найти статблоки. Попробуйте другую ссылку или загрузите HTML-файл вручную.';
       return;
     }
 
     candidates = found.map((el, i) => ({ source: url, blockEl: el, label: labelFor(el, i) }));
     renderCandidates();
-    statusEl.textContent = Загружено по ссылке: найдено блоков . Отметьте нужные.;
+    statusEl.textContent = `Загружено по ссылке (${source}): найдено блоков ${candidates.length}. Отметьте нужные.`;
   } catch (e) {
-    statusEl.textContent = 'Не удалось загрузить ссылку. Попробуйте скачать HTML со страницы и загрузить файлом. (' + e.message + ')';
+    const proxyHint = getProxyBaseUrl()
+      ? ''
+      : ' Настройте свой прокси в js/config.js (см. README и worker/cloudflare-worker.js) для стабильной работы.';
+    statusEl.textContent = 'Не удалось загрузить ссылку. Скачайте страницу как HTML и загрузите файлом.' + proxyHint + ' ' + (e && e.message ? e.message : '');
   } finally {
     loadUrlBtn.disabled = false;
   }

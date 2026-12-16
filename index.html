@@ -28,7 +28,7 @@
       <input id="urlInput" type="url" placeholder="https://dnd.su/bestiary/..." autocomplete="off" spellcheck="false">
       <button id="loadUrl" type="button" class="secondary">Загрузить</button>
     </div>
-    <p class="hint">Поддерживаются ссылки на dnd.su. Если сайт блокирует прямую загрузку, скачайте страницу как HTML и загрузите файлом.</p>
+    <p class="hint">Поддерживаются ссылки на dnd.su. Для стабильной загрузки по ссылке настройте свой прокси (см. README и <code>worker/cloudflare-worker.js</code>). Если прямая загрузка не сработает, скачайте страницу как HTML и загрузите файлом.</p>
 
     <label>2. Отметьте статблоки</label>
     <div id="candidateList">
@@ -59,6 +59,7 @@
   </section>
 </main>
 
+<script src="js/config.js"></script>
 <script src="js/state.js"></script>
 <script src="js/preview.js"></script>
 <script src="js/parser.js"></script>

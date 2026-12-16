@@ -26,17 +26,17 @@ buildBtn.addEventListener('click', () => {
     const c = candidates[idx];
     const clone = cleanClone(c.blockEl);
     renderAbilities(clone);
-    return <main class="sheet" data-sheet-id=""><div class="sheet-content"></div></main>;
+    return `<main class="sheet" data-sheet-id="${k}"><div class="sheet-content">${clone.innerHTML}</div></main>`;
   });
 
   const pagesHtml = [];
   for (let i = 0; i < sheetHtmls.length; i += 2) {
     const pair = sheetHtmls.slice(i, i + 2).join('\n');
-    pagesHtml.push(<div class="page-a4"></div>);
+    pagesHtml.push(`<div class="page-a4">${pair}</div>`);
   }
   const pagesCount = Math.ceil(ids.length / 2);
 
-  resultHtml = <!doctype html>
+  resultHtml = `<!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Статблоки D&D</title>
 <style>
@@ -81,8 +81,8 @@ table.abilities .ab-mod{font-size:.85em;color:#71665d;font-weight:400}
 }
 </style></head>
 <body>
-<div class="pages"></div>
-</body></html>;
+<div class="pages">${pagesHtml.join('\n')}</div>
+</body></html>`;
 
   empty.hidden = true;
   empty.style.display = 'none';
@@ -97,8 +97,8 @@ table.abilities .ab-mod{font-size:.85em;color:#71665d;font-weight:400}
     sizes.forEach((s, i) => {
       if (typeof s === 'number' && s !== 12) {
         patched = patched.replace(
-          new RegExp(data-sheet-id=""),
-          data-sheet-id="" style="font-size:px"
+          new RegExp(`data-sheet-id="${i}"`),
+          `data-sheet-id="${i}" style="font-size:${s}px"`
         );
       }
     });
@@ -109,7 +109,7 @@ table.abilities .ab-mod{font-size:.85em;color:#71665d;font-weight:400}
     };
     preview.addEventListener('load', onLoad2);
     preview.srcdoc = resultHtml;
-    statusEl.textContent = Готово. Статблоков: . Листов A4: . Шрифт: .;
+    statusEl.textContent = `Готово. Статблоков: ${ids.length}. Листов A4: ${pagesCount}. Шрифт: ${sizes.map(s => s + 'px').join(', ')}.`;
     printBtn.disabled = false;
   };
   preview.addEventListener('load', onLoad);
@@ -144,7 +144,7 @@ removeSelectedBtn.addEventListener('click', () => {
   candidates = candidates.filter((_, i) => !toRemove.has(i));
   renderCandidates();
   statusEl.textContent = candidates.length
-    ? Осталось блоков: .
+    ? `Осталось блоков: ${candidates.length}.`
     : 'Список пуст — загрузите файл или ссылку.';
 });
 

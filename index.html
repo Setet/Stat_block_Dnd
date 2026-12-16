@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Генератор статблоков D&amp;D</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<header>
+  <h1>Генератор статблоков D&amp;D</h1>
+  <p>Загрузите HTML-файл или укажите ссылку на страницу dnd.su, чтобы собрать статблоки для печати на A4.</p>
+</header>
+<main>
+  <section class="panel">
+    <h2>1. Источник данных</h2>
+
+    <label class="drop" for="file">
+      <strong>Выберите HTML-файлы</strong>
+      <small>Можно выбрать несколько файлов или перетащить их сюда</small>
+    </label>
+    <input id="file" type="file" accept=".html,.htm,text/html" multiple>
+
+    <div class="or">или</div>
+
+    <label for="urlInput">Ссылка на страницу dnd.su</label>
+    <div class="url-row">
+      <input id="urlInput" type="url" placeholder="https://dnd.su/bestiary/..." autocomplete="off" spellcheck="false">
+      <button id="loadUrl" type="button" class="secondary">Загрузить</button>
+    </div>
+    <p class="hint">Поддерживаются ссылки на dnd.su. Если сайт блокирует прямую загрузку, скачайте страницу как HTML и загрузите файлом.</p>
+
+    <label>2. Отметьте статблоки</label>
+    <div id="candidateList">
+      <div class="hint" style="margin:8px 4px">Сначала загрузите файл или вставьте ссылку.</div>
+    </div>
+    <div class="mini-actions">
+      <button id="checkAll" type="button" class="secondary">Выбрать все</button>
+      <button id="uncheckAll" type="button" class="secondary">Снять все</button>
+      <button id="removeSelected" type="button" class="danger" disabled>Удалить выбранные</button>
+    </div>
+    <p class="hint">В PDF-листе размещается по 2 статблока на страницу A4 (альбомная ориентация).</p>
+
+    <div class="actions">
+      <button id="build" disabled>Сформировать статблоки</button>
+      <button id="printBtn" class="secondary" disabled>Печать / PDF</button>
+    </div>
+    <p class="hint" id="status">Загрузите HTML-файл или ссылку на dnd.su.</p>
+  </section>
+
+  <section id="previewWrap" class="panel">
+    <h2>Предпросмотр</h2>
+    <div id="empty" class="empty">Здесь появится предпросмотр статблоков.<br>Загрузите источник, отметьте блоки и нажмите «Сформировать статблоки».</div>
+    <div id="previewBox" hidden>
+      <div id="previewScaler">
+        <iframe id="preview" title="Предпросмотр статблоков"></iframe>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="js/state.js"></script>
+<script src="js/preview.js"></script>
+<script src="js/parser.js"></script>
+<script src="js/ui-list.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
